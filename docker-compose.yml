@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  # MongoDB for history service
+  mongodb:
+    image: mongo:5.0
+    container_name: calculator-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+      MONGO_INITDB_DATABASE: calculator
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - calculator-network
+
+  # API Gateway
+  api-gateway:
+    build: ./services/api-gateway
+    container_name: calculator-api-gateway
+    restart: unless-stopped
+    ports:
+      - "12000:3000"
+    environment:
+      - NODE_ENV=development
+      - BASIC_OPS_SERVICE_URL=http://basic-operations:5000
+      - SCIENTIFIC_OPS_SERVICE_URL=http://scientific-operations:5001
+      - HISTORY_SERVICE_URL=http://history-service:3001
+    depends_on:
+      - basic-operations
+      - scientific-operations
+      - history-service
+    networks:
+      - calculator-network
+
+  # Basic Operations Service
+  basic-operations:
+    build: ./services/basic-operations
+    container_name: calculator-basic-ops
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=development
+    networks:
+      - calculator-network
+
+  # Scientific Operations Service
+  scientific-operations:
+    build: ./services/scientific-operations
+    container_name: calculator-scientific-ops
+    restart: unless-stopped
+    ports:
+      - "5001:5001"
+    environment:
+      - FLASK_ENV=development
+    networks:
+      - calculator-network
+
+  # History Service
+  history-service:
+    build: ./services/history-service
+    container_name: calculator-history
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=development
+      - MONGODB_URI=mongodb://admin:password123@mongodb:27017/calculator?authSource=admin
+    depends_on:
+      - mongodb
+    networks:
+      - calculator-network
+
+  # Frontend Service
+  frontend:
+    build: ./services/frontend
+    container_name: calculator-frontend
+    restart: unless-stopped
+    ports:
+      - "12001:3000"
+    environment:
+      - REACT_APP_API_GATEWAY_URL=http://localhost:12000
+    depends_on:
+      - api-gateway
+    networks:
+      - calculator-network
+
+volumes:
+  mongodb_data:
+
+networks:
+  calculator-network:
+    driver: bridge
